@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bat Ball Stump – Cricket Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#04080f;
+  --pitch:#0d1f12;
+  --surface:rgba(255,255,255,0.05);
+  --border:rgba(255,255,255,0.09);
+  --gold:#f5b800;
+  --pink:#ff4d8d;
+  --cyan:#00e5ff;
+  --green:#00e676;
+  --red:#ff3d57;
+  --text:#f0f4ff;
+  --muted:#6b7a96;
+}
+
+/* ── Background ── */
+body{
+  font-family:'Poppins',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:clamp(20px,4vw,40px) clamp(12px,4vw,24px) 72px;
+  overflow-x:hidden;
+  position:relative;
+}
+
+/* animated mesh background */
+body::before{
+  content:'';
+  position:fixed;
+  inset:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% -10%,rgba(0,230,118,0.12) 0%,transparent 65%),
+    radial-gradient(ellipse 55% 45% at 90% 85%,rgba(0,229,255,0.1) 0%,transparent 60%),
+    radial-gradient(ellipse 45% 40% at 5% 75%,rgba(255,77,141,0.09) 0%,transparent 55%);
+  pointer-events:none;
+  z-index:0;
+}
+
+/* floating cricket orbs */
+.orb{
+  position:fixed;
+  border-radius:50%;
+  pointer-events:none;
+  z-index:0;
+  animation:floatOrb linear infinite;
+  opacity:0.18;
+}
+@keyframes floatOrb{
+  0%  {transform:translateY(0) scale(1);}
+  50% {transform:translateY(-40px) scale(1.05);}
+  100%{transform:translateY(0) scale(1);}
+}
+
+/* ── canvas for confetti ── */
+#confetti-canvas{
+  position:fixed;
+  top:0;left:0;
+  width:100%;height:100%;
+  pointer-events:none;
+  z-index:999;
+}
+
+/* ── Content wrapper ── */
+.wrap{position:relative;z-index:1;width:100%;max-width:700px;display:flex;flex-direction:column;align-items:center;}
+
+/* ── Header ── */
+.badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(0,230,118,0.1);
+  border:1px solid rgba(0,230,118,0.28);
+  border-radius:100px;
+  padding:5px 20px;
+  font-size:11px;font-weight:700;
+  color:var(--green);
+  letter-spacing:1.6px;text-transform:uppercase;
+  margin-bottom:14px;
+  animation:fadeDown .6s ease both;
+}
+h1{
+  font-size:clamp(1.6rem,5vw,3rem);
+  font-weight:900;
+  background:linear-gradient(130deg,var(--gold) 0%,var(--pink) 50%,var(--cyan) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  line-height:1.1;text-align:center;
+  padding:0 8px;
+  animation:fadeDown .7s .1s ease both;
+}
+.subtitle{
+  color:var(--muted);font-size:clamp(12px,2.5vw,14px);text-align:center;
+  margin-bottom:clamp(24px,4vw,36px);
+  padding:0 12px;
+  animation:fadeDown .7s .2s ease both;
+}
+@keyframes fadeDown{
+  from{opacity:0;transform:translateY(-18px);}
+  to{opacity:1;transform:translateY(0);}
+}
+
+/* ── Scoreboard ── */
+.scoreboard{
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);
+  border-radius:24px;
+  padding:clamp(14px,3vw,20px) clamp(20px,6vw,44px);
+  margin-bottom:clamp(20px,3vw,30px);
+  width:100%;max-width:440px;
+  position:relative;
+  backdrop-filter:blur(16px);
+  animation:fadeUp .7s .3s ease both;
+  box-shadow:0 4px 40px rgba(0,0,0,0.4);
+}
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(20px);}
+  to{opacity:1;transform:translateY(0);}
+}
+.score-block{text-align:center;flex:1;}
+.score-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:4px;}
+.score-num{
+  font-size:clamp(2rem,7vw,3rem);font-weight:900;line-height:1;
+  transition:transform .2s;
+}
+.score-num.roll{animation:rollNum .35s cubic-bezier(.34,1.56,.64,1);}
+@keyframes rollNum{
+  0%{transform:scale(.5) translateY(-10px);opacity:0;}
+  70%{transform:scale(1.2) translateY(2px);}
+  100%{transform:scale(1) translateY(0);opacity:1;}
+}
+.s-you{color:var(--green);}
+.s-cpu{color:var(--red);}
+.score-sep{font-size:clamp(1.4rem,4vw,2rem);font-weight:900;color:var(--border);padding:0 clamp(10px,3vw,20px);}
+.draws-tag{
+  position:absolute;bottom:7px;right:14px;
+  font-size:10px;color:var(--muted);
+}
+
+/* ── Arena ── */
+.arena{
+  display:grid;
+  grid-template-columns:1fr clamp(40px,8vw,56px) 1fr;
+  align-items:center;
+  gap:clamp(6px,2vw,14px);
+  width:100%;max-width:580px;
+  margin-bottom:clamp(16px,3vw,22px);
+  animation:fadeUp .7s .4s ease both;
+}
+.player-card{
+  background:rgba(255,255,255,0.04);
+  border:1.5px solid var(--border);
+  border-radius:clamp(16px,3vw,24px);
+  padding:clamp(16px,3vw,28px) clamp(8px,2vw,14px) clamp(14px,2.5vw,22px);
+  text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.5vw,10px);
+  min-height:clamp(130px,22vw,175px);justify-content:center;
+  transition:border-color .35s,box-shadow .35s,transform .35s;
+  position:relative;overflow:hidden;
+}
+.player-card::after{
+  content:'';position:absolute;inset:0;border-radius:24px;
+  opacity:0;transition:opacity .35s;
+}
+.player-card.win {border-color:var(--green);box-shadow:0 0 32px rgba(0,230,118,.22);}
+.player-card.win::after{background:radial-gradient(ellipse at 50% 0%,rgba(0,230,118,.12),transparent 70%);opacity:1;}
+.player-card.lose{border-color:var(--red);box-shadow:0 0 32px rgba(255,61,87,.22);}
+.player-card.lose::after{background:radial-gradient(ellipse at 50% 0%,rgba(255,61,87,.12),transparent 70%);opacity:1;}
+.player-card.draw{border-color:var(--gold);box-shadow:0 0 32px rgba(245,184,0,.22);}
+.player-card.draw::after{background:radial-gradient(ellipse at 50% 0%,rgba(245,184,0,.12),transparent 70%);opacity:1;}
+/* shake on lose */
+.player-card.shake{animation:shake .45s ease;}
+@keyframes shake{
+  0%,100%{transform:translateX(0);}
+  20%{transform:translateX(-6px);}
+  40%{transform:translateX(6px);}
+  60%{transform:translateX(-4px);}
+  80%{transform:translateX(4px);}
+}
+/* pulse on win */
+.player-card.pulse-win{animation:pulseWin .5s ease;}
+@keyframes pulseWin{
+  0%{transform:scale(1);}
+  50%{transform:scale(1.04);}
+  100%{transform:scale(1);}
+}
+
+.card-label{font-size:clamp(9px,1.8vw,10px);font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);}
+.card-emoji{
+  font-size:clamp(2.4rem,8vw,3.8rem);line-height:1;display:block;min-height:clamp(40px,9vw,60px);
+}
+.card-emoji.pop{animation:emojiBounce .5s cubic-bezier(.34,1.56,.64,1);}
+@keyframes emojiBounce{
+  0%  {transform:scale(.25) rotate(-18deg);opacity:0;}
+  55% {transform:scale(1.22) rotate(6deg);opacity:1;}
+  100%{transform:scale(1) rotate(0deg);}
+}
+.card-name{font-size:14px;font-weight:700;min-height:20px;}
+
+/* CPU thinking spinner */
+.thinking-ring{
+  display:none;
+  width:36px;height:36px;
+  border:3px solid rgba(255,255,255,.1);
+  border-top-color:var(--cyan);
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.vs-orb{
+  width:clamp(36px,7vw,56px);height:clamp(36px,7vw,56px);border-radius:50%;
+  background:rgba(255,255,255,0.04);
+  border:1.5px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(10px,2vw,13px);font-weight:900;color:var(--muted);
+  flex-shrink:0;
+}
+
+/* ── Result ── */
+.result-zone{
+  text-align:center;min-height:66px;
+  margin-bottom:26px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  width:100%;max-width:580px;
+  animation:fadeUp .7s .5s ease both;
+}
+.result-main{
+  font-size:clamp(1.15rem,4.5vw,1.5rem);font-weight:800;min-height:34px;
+  display:flex;align-items:center;
+  transition:color .25s;
+  text-align:center;
+}
+.result-main.win {color:var(--green);}
+.result-main.lose{color:var(--red);}
+.result-main.draw{color:var(--gold);}
+.result-main.pop-in{animation:resultPop .4s cubic-bezier(.34,1.56,.64,1);}
+@keyframes resultPop{
+  from{transform:scale(.7);opacity:0;}
+  to  {transform:scale(1);opacity:1;}
+}
+.result-detail{font-size:13px;color:var(--muted);}
+
+/* ── Buttons ── */
+.btn-row{
+  display:flex;gap:clamp(10px,3vw,20px);justify-content:center;flex-wrap:wrap;
+  margin-bottom:clamp(24px,4vw,34px);
+  width:100%;padding:0 8px;
+  animation:fadeUp .7s .6s ease both;
+}
+.choice-btn{
+  display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.5vw,10px);
+  background:rgba(255,255,255,0.05);
+  border:2px solid rgba(255,255,255,0.1);
+  border-radius:clamp(16px,3vw,22px);
+  padding:clamp(14px,3vw,22px) clamp(18px,4vw,32px);
+  cursor:pointer;
+  font-family:'Poppins',sans-serif;
+  font-size:clamp(12px,2.5vw,14px);font-weight:700;
+  color:var(--text);
+  min-width:clamp(85px,22vw,118px);
+  flex:1;max-width:160px;
+  transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease,background .22s ease;
+  position:relative;overflow:hidden;
+}
+.choice-btn::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 120%,var(--btn-glow,rgba(255,255,255,.1)),transparent 70%);
+  opacity:0;transition:opacity .22s;
+}
+.choice-btn:hover{border-color:var(--btn-color);transform:translateY(-6px);box-shadow:0 16px 40px rgba(0,0,0,.5),0 0 0 1px var(--btn-color);}
+.choice-btn:hover::before{opacity:1;}
+.choice-btn:active{transform:translateY(-2px);}
+.choice-btn.pressed{animation:btnPress .25s ease;}
+@keyframes btnPress{
+  0%{transform:scale(1);}
+  40%{transform:scale(.93);}
+  100%{transform:scale(1);}
+}
+
+#btn-bat  {--btn-color:var(--gold);--btn-glow:rgba(245,184,0,.25);}
+#btn-ball {--btn-color:var(--pink);--btn-glow:rgba(255,77,141,.25);}
+#btn-stump{--btn-color:var(--cyan);--btn-glow:rgba(0,229,255,.25);}
+.btn-ico{font-size:clamp(1.8rem,6vw,2.6rem);}
+
+/* ── Rules ── */
+.rules-card{
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);
+  border-radius:18px;
+  padding:20px 26px;
+  max-width:440px;width:100%;
+  margin-bottom:26px;
+  animation:fadeUp .7s .7s ease both;
+}
+.rules-head{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:13px;}
+.rule{display:flex;align-items:center;gap:9px;font-size:13px;margin-bottom:9px;}
+.rule:last-child{margin-bottom:0;}
+.tag{font-size:10.5px;font-weight:700;padding:2px 12px;border-radius:100px;white-space:nowrap;}
+.t-bat  {background:rgba(245,184,0,.15);color:var(--gold);}
+.t-ball {background:rgba(255,77,141,.15);color:var(--pink);}
+.t-stump{background:rgba(0,229,255,.15);color:var(--cyan);}
+.arrow{color:var(--muted);font-size:11px;}
+
+/* ── Reset ── */
+.reset-btn{
+  background:transparent;
+  border:1px solid var(--border);
+  border-radius:100px;
+  color:var(--muted);
+  font-family:'Poppins',sans-serif;font-size:13px;
+  padding:9px 28px;cursor:pointer;
+  transition:all .2s;
+  animation:fadeUp .7s .8s ease both;
+}
+.reset-btn:hover{border-color:var(--red);color:var(--red);background:rgba(255,61,87,.06);}
+
+/* ── Responsive Breakpoints ── */
+
+/* Large tablets & small desktops (769px – 1024px) */
+@media(min-width:769px){
+  .wrap{padding:0 24px;}
+  .scoreboard{max-width:500px;}
+  .arena{max-width:640px;gap:18px;}
+  .result-zone{max-width:640px;}
+  .btn-row{gap:24px;}
+  .choice-btn{max-width:180px;}
+  .rules-card{max-width:520px;padding:24px 36px;}
+}
+
+/* Tablet portrait (481px – 768px) */
+@media(min-width:481px) and (max-width:768px){
+  h1{font-size:2.2rem;}
+  .scoreboard{padding:18px 32px;max-width:420px;}
+  .score-num{font-size:2.6rem;}
+  .arena{max-width:520px;grid-template-columns:1fr 48px 1fr;gap:10px;}
+  .player-card{min-height:155px;padding:22px 12px;}
+  .card-emoji{font-size:3.2rem;min-height:52px;}
+  .btn-row{gap:14px;}
+  .choice-btn{padding:18px 24px;min-width:100px;}
+  .btn-ico{font-size:2.2rem;}
+  .rules-card{max-width:420px;}
+}
+
+/* Mobile large (361px – 480px) */
+@media(min-width:361px) and (max-width:480px){
+  body{padding:20px 12px 56px;}
+  h1{font-size:1.75rem;}
+  .subtitle{font-size:12px;margin-bottom:22px;}
+  .scoreboard{padding:14px 18px;border-radius:18px;}
+  .score-num{font-size:2.2rem;}
+  .score-sep{font-size:1.4rem;padding:0 12px;}
+  .arena{grid-template-columns:1fr 38px 1fr;gap:7px;}
+  .vs-orb{width:38px;height:38px;font-size:10px;}
+  .player-card{min-height:135px;padding:14px 8px;border-radius:18px;gap:7px;}
+  .card-emoji{font-size:2.8rem;min-height:46px;}
+  .card-name{font-size:12px;}
+  .result-main{font-size:1.15rem;}
+  .btn-row{gap:10px;padding:0 4px;}
+  .choice-btn{padding:14px 14px;min-width:82px;max-width:120px;border-radius:16px;font-size:12px;}
+  .btn-ico{font-size:1.9rem;}
+  .rules-card{padding:16px 18px;border-radius:14px;}
+  .rule{font-size:12px;gap:7px;}
+}
+
+/* Mobile small (< 360px) */
+@media(max-width:360px){
+  body{padding:16px 10px 48px;}
+  h1{font-size:1.5rem;}
+  .subtitle{font-size:11.5px;margin-bottom:18px;}
+  .badge{font-size:9.5px;padding:4px 14px;}
+  .scoreboard{padding:12px 14px;border-radius:16px;}
+  .score-num{font-size:1.9rem;}
+  .score-sep{font-size:1.2rem;padding:0 8px;}
+  .draws-tag{font-size:9px;right:10px;}
+  .arena{grid-template-columns:1fr 32px 1fr;gap:5px;}
+  .vs-orb{width:32px;height:32px;font-size:9px;}
+  .player-card{min-height:118px;padding:12px 6px;border-radius:14px;gap:5px;}
+  .card-emoji{font-size:2.2rem;min-height:38px;}
+  .card-label{font-size:8px;letter-spacing:1px;}
+  .card-name{font-size:11px;}
+  .result-main{font-size:1rem;}
+  .result-detail{font-size:11px;}
+  .btn-row{gap:8px;}
+  .choice-btn{padding:12px 10px;min-width:72px;max-width:100px;border-radius:14px;font-size:11px;gap:5px;}
+  .btn-ico{font-size:1.6rem;}
+  .rules-card{padding:14px 14px;}
+  .rule{font-size:11px;gap:6px;}
+  .tag{font-size:9.5px;padding:2px 8px;}
+  .reset-btn{font-size:12px;padding:8px 20px;}
+}
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Floating orbs (injected by JS) -->
+
+<div class="wrap">
+
+  <div class="badge">🏏 Cricket Hand Game</div>
+  <h1>Bat · Ball · Stump</h1>
+  <p class="subtitle">Challenge the computer — pick your weapon!</p>
+
+  <div class="scoreboard">
+    <div class="score-block">
+      <div class="score-label">You</div>
+      <div class="score-num s-you" id="score-you">0</div>
+    </div>
+    <div class="score-sep">:</div>
+    <div class="score-block">
+      <div class="score-label">CPU</div>
+      <div class="score-num s-cpu" id="score-cpu">0</div>
+    </div>
+    <span class="draws-tag" id="draws-tag">Draws: 0</span>
+  </div>
+
+  <div class="arena">
+    <div class="player-card" id="card-you">
+      <span class="card-label">You</span>
+      <span class="card-emoji" id="emoji-you">🤔</span>
+      <span class="card-name" id="name-you">—</span>
+    </div>
+    <div class="vs-orb">VS</div>
+    <div class="player-card" id="card-cpu">
+      <span class="card-label">CPU</span>
+      <span class="card-emoji" id="emoji-cpu">🤖</span>
+      <div class="thinking-ring" id="thinking"></div>
+      <span class="card-name" id="name-cpu">—</span>
+    </div>
+  </div>
+
+  <div class="result-zone">
+    <div class="result-main" id="result-main">Make your move!</div>
+    <div class="result-detail" id="result-detail">Choose Bat, Ball, or Stump below</div>
+  </div>
+
+  <div class="btn-row">
+    <button class="choice-btn" id="btn-bat"><span class="btn-ico">🏏</span>Bat</button>
+    <button class="choice-btn" id="btn-ball"><span class="btn-ico">🔴</span>Ball</button>
+    <button class="choice-btn" id="btn-stump"><span class="btn-ico">🪵</span>Stump</button>
+  </div>
+
+  <div class="rules-card">
+    <div class="rules-head">📋 How it works</div>
+    <div class="rule"><span class="tag t-bat">Bat</span><span class="arrow">▶</span><span class="tag t-ball">Ball</span><span style="color:var(--muted);margin-left:6px">Bat wins</span></div>
+    <div class="rule"><span class="tag t-ball">Ball</span><span class="arrow">▶</span><span class="tag t-stump">Stump</span><span style="color:var(--muted);margin-left:6px">Ball wins</span></div>
+    <div class="rule"><span class="tag t-stump">Stump</span><span class="arrow">▶</span><span class="tag t-bat">Bat</span><span style="color:var(--muted);margin-left:6px">Stump wins</span></div>
+  </div>
+
+  <button class="reset-btn" id="reset-btn">🔄 Reset Scores</button>
+</div>
+
+<script>
+/* ── Floating orbs ── */
+(function(){
+  const colors=['#00e676','#00e5ff','#f5b800','#ff4d8d'];
+  for(let i=0;i<6;i++){
+    const o=document.createElement('div');
+    o.className='orb';
+    const s=40+Math.random()*80;
+    o.style.cssText=`
+      width:${s}px;height:${s}px;
+      background:${colors[i%colors.length]};
+      left:${Math.random()*95}%;
+      top:${10+Math.random()*80}%;
+      animation-duration:${5+Math.random()*6}s;
+      animation-delay:${-Math.random()*6}s;
+      filter:blur(${s*.45}px);
+    `;
+    document.body.appendChild(o);
+  }
+})();
+
+/* ── Confetti ── */
+const canvas=document.getElementById('confetti-canvas');
+const ctx=canvas.getContext('2d');
+canvas.width=window.innerWidth; canvas.height=window.innerHeight;
+window.addEventListener('resize',()=>{canvas.width=window.innerWidth;canvas.height=window.innerHeight;});
+let particles=[];
+function launchConfetti(){
+  for(let i=0;i<120;i++){
+    const a=Math.random()*Math.PI*2;
+    const spd=4+Math.random()*6;
+    particles.push({
+      x:canvas.width/2,y:canvas.height*.35,
+      vx:Math.cos(a)*spd,vy:Math.sin(a)*spd-6,
+      color:['#f5b800','#00e676','#00e5ff','#ff4d8d','#ffffff'][Math.floor(Math.random()*5)],
+      r:3+Math.random()*4,life:1,decay:.018
+    });
+  }
+  if(!animating) animConfetti();
+}
+let animating=false;
+function animConfetti(){
+  animating=true;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.vy+=.18;
+    p.vx*=.99; p.life-=p.decay;
+    ctx.globalAlpha=p.life;
+    ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+  });
+  ctx.globalAlpha=1;
+  if(particles.length) requestAnimationFrame(animConfetti);
+  else animating=false;
+}
+
+/* ── Game state ── */
+const btnBat   = document.getElementById('btn-bat');
+const btnBall  = document.getElementById('btn-ball');
+const btnStump = document.getElementById('btn-stump');
+const thinking = document.getElementById('thinking');
+let scoreYou=0,scoreCpu=0,draws=0;
+const emojis={Bat:'🏏',Ball:'🔴',Stump:'🪵'};
+
+let busy=false;
+
+function getComputerChoice(){
+  const r=Math.floor(Math.random()*3);
+  return r===0?'Bat':r===1?'Ball':'Stump';
+}
+
+function popEl(el,cls){
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+function renderResult(youChoice,computerChoise,outcome){
+  /* emoji */
+  const ey=document.getElementById('emoji-you');
+  const ec=document.getElementById('emoji-cpu');
+  ey.textContent=emojis[youChoice]; popEl(ey,'pop');
+  ec.textContent=emojis[computerChoise]; popEl(ec,'pop');
+  document.getElementById('name-you').textContent=youChoice;
+  document.getElementById('name-cpu').textContent=computerChoise;
+
+  /* cards */
+  const cy=document.getElementById('card-you');
+  const cc=document.getElementById('card-cpu');
+  const oppMap={win:'lose',lose:'win',draw:'draw'};
+  cy.className='player-card '+outcome;
+  cc.className='player-card '+oppMap[outcome];
+  if(outcome==='win'){popEl(cy,'pulse-win');launchConfetti();}
+  if(outcome==='lose'){popEl(cy,'shake');}
+
+  /* result banner */
+  const rm=document.getElementById('result-main');
+  const rd=document.getElementById('result-detail');
+  rm.className='result-main '+outcome;
+  if(outcome==='win'){rm.textContent='🎉 You Win!';rd.textContent=`${youChoice} beats ${computerChoise}`;scoreYou++; popScore('score-you');}
+  else if(outcome==='lose'){rm.textContent='💀 CPU Wins!';rd.textContent=`${computerChoise} beats ${youChoice}`;scoreCpu++;popScore('score-cpu');}
+  else{rm.textContent="🤝 It's a Draw!";rd.textContent=`Both picked ${youChoice}`;draws++;}
+  popEl(rm,'pop-in');
+
+  document.getElementById('score-you').textContent=scoreYou;
+  document.getElementById('score-cpu').textContent=scoreCpu;
+  document.getElementById('draws-tag').textContent=`Draws: ${draws}`;
+}
+
+function popScore(id){
+  const el=document.getElementById(id);
+  el.classList.remove('roll');void el.offsetWidth;el.classList.add('roll');
+}
+
+function play(btn, youChoice, winIf, loseIf){
+  if(busy)return;
+  busy=true;
+  /* button press feedback */
+  popEl(btn,'pressed');
+
+  /* show CPU thinking spinner */
+  const ec=document.getElementById('emoji-cpu');
+  ec.style.display='none';
+  thinking.style.display='block';
+  document.getElementById('name-cpu').textContent='...';
+
+  setTimeout(()=>{
+    thinking.style.display='none';
+    ec.style.display='';
+    const computerChoise=getComputerChoice();
+    let outcome;
+    if(computerChoise===winIf) outcome='win';
+    else if(computerChoise===loseIf) outcome='lose';
+    else outcome='draw';
+    renderResult(youChoice,computerChoise,outcome);
+    busy=false;
+  },650);
+}
+
+btnBat.addEventListener('click',()=>play(btnBat,'Bat','Ball','Stump'));
+btnBall.addEventListener('click',()=>play(btnBall,'Ball','Stump','Bat'));
+btnStump.addEventListener('click',()=>play(btnStump,'Stump','Bat','Ball'));
+
+document.getElementById('reset-btn').addEventListener('click',()=>{
+  scoreYou=scoreCpu=draws=0;
+  ['score-you','score-cpu'].forEach(id=>document.getElementById(id).textContent=0);
+  document.getElementById('draws-tag').textContent='Draws: 0';
+  document.getElementById('emoji-you').textContent='🤔';
+  document.getElementById('emoji-cpu').textContent='🤖';
+  document.getElementById('name-you').textContent='—';
+  document.getElementById('name-cpu').textContent='—';
+  document.getElementById('card-you').className='player-card';
+  document.getElementById('card-cpu').className='player-card';
+  document.getElementById('result-main').className='result-main';
+  document.getElementById('result-main').textContent='Make your move!';
+  document.getElementById('result-detail').textContent='Choose Bat, Ball, or Stump below';
+});
+</script>
+</body>
+</html>
